@@ -3,41 +3,51 @@ name: Build PRIVEX Android APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [ main ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
           channel: stable
 
-      - name: Check project files
+      - name: Extract project
         run: |
-          ls -la
-          test -f pubspec.yaml
+          unzip -q PRIVEX_Android_Build_Prep.zip
+          test -f privex_src/pubspec.yaml
+
+      - name: Prepare Android build files
+        working-directory: privex_src
+        run: |
+          flutter create --platforms=android --org com.privex.app --project-name privex _bootstrap
+          cp -a _bootstrap/android/gradle android/
+          cp _bootstrap/android/gradlew android/
+          cp _bootstrap/android/gradlew.bat android/
+          cp _bootstrap/android/build.gradle android/
+          cp _bootstrap/android/settings.gradle android/
+          cp _bootstrap/android/gradle.properties android/
+          cp _bootstrap/android/app/build.gradle android/app/
+          cp -a _bootstrap/android/app/src/main/res/. android/app/src/main/res/
+          rm -rf _bootstrap
 
       - name: Build APK
+        working-directory: privex_src
         run: |
           flutter pub get
           flutter build apk --release
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: privex-android-release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: privex_src/build/app/outputs/flutter-apk/app-release.apk
